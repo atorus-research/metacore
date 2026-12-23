@@ -275,6 +275,106 @@ test_that("Test var_spec readers", {
   )
 })
 
+test_that("spec_type_to_var_spec preserves differing formats across datasets (#164)", {
+  doc_missing_first <- list(
+    Variables = tibble::tibble(
+      Dataset = c("ADEXPSUM", "ADLB", "ADOE"),
+      Variable = c("ADT", "ADT", "ADT"),
+      Length = c("5", "5", "5"),
+      Label = c("Analysis Date", "Analysis Date", "Analysis Date"),
+      Type = c("integer", "integer", "integer"),
+      Format = c(NA_character_, "DATE9", "DATE9")
+    )
+  )
+
+  res <- spec_type_to_var_spec(doc_missing_first)
+  expect_equal(
+    res,
+    tibble::tibble(
+      variable = c("ADEXPSUM.ADT", "ADLB.ADT", "ADOE.ADT"),
+      length = c(5L, 5L, 5L),
+      label = c("Analysis Date", "Analysis Date", "Analysis Date"),
+      type = c("integer", "integer", "integer"),
+      format = c(NA_character_, "DATE9", "DATE9"),
+      common = c(TRUE, TRUE, TRUE)
+    )
+  )
+
+  doc_diff_nonmissing <- list(
+    Variables = tibble::tibble(
+      Dataset = c("ADEXPSUM", "ADLB"),
+      Variable = c("ADT", "ADT"),
+      Length = c("5", "5"),
+      Label = c("Analysis Date", "Analysis Date"),
+      Type = c("integer", "integer"),
+      Format = c("DATE9", "DATETIME20")
+    )
+  )
+
+  expect_equal(
+    spec_type_to_var_spec(doc_diff_nonmissing)$format,
+    c("DATE9", "DATETIME20")
+  )
+  expect_equal(
+    spec_type_to_var_spec(doc_diff_nonmissing)$variable,
+    c("ADEXPSUM.ADT", "ADLB.ADT")
+  )
+
+  doc_same_format <- list(
+    Variables = tibble::tibble(
+      Dataset = c("ADLB", "ADOE"),
+      Variable = c("ADT", "ADT"),
+      Length = c("5", "5"),
+      Label = c("Analysis Date", "Analysis Date"),
+      Type = c("integer", "integer"),
+      Format = c("DATE9", "DATE9")
+    )
+  )
+
+  expect_equal(
+    spec_type_to_var_spec(doc_same_format),
+    tibble::tibble(
+      variable = "ADT",
+      length = 5L,
+      label = "Analysis Date",
+      type = "integer",
+      format = "DATE9",
+      common = TRUE
+    )
+  )
+
+  doc_no_format <- list(
+    Variables = tibble::tibble(
+      Dataset = c("ADEXPSUM", "ADLB"),
+      Variable = c("ADT", "ADT"),
+      Length = c("5", "5"),
+      Label = c("Analysis Date", "Analysis Date"),
+      Type = c("integer", "integer")
+    )
+  )
+
+  expect_equal(
+    spec_type_to_var_spec(
+      doc_no_format,
+      cols = c(
+        "variable" = "^Variable$",
+        "length" = "^Length$",
+        "label" = "^Label$",
+        "type" = "^Type$",
+        "dataset" = "^Dataset$"
+      )
+    ),
+    tibble::tibble(
+      variable = "ADT",
+      length = 5L,
+      label = "Analysis Date",
+      type = "integer",
+      common = TRUE,
+      format = NA
+    )
+  )
+})
+
 
 test_that("values_spec reader tests", {
   ref_value_spec <- tibble::tribble(

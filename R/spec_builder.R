@@ -332,16 +332,17 @@ spec_type_to_var_spec <- function(doc, cols = c(
     }
 
     # Remove any multiples and add ds if different metadata for different ds's
+    meta_cols <- intersect(c("length", "label", "type", "format"), names(out))
     out <- out %>%
       group_by(variable) %>%
       mutate(
-        unique = n_distinct(length, label, type),
+        unique = n_distinct(!!!rlang::syms(meta_cols)),
         variable = if_else(unique == 1, variable,
           paste0(dataset, ".", variable)
         ),
         length = as.numeric(length)
       ) %>%
-      distinct(variable, length, label, type, .keep_all = TRUE) %>%
+      distinct(variable, !!!rlang::syms(meta_cols), .keep_all = TRUE) %>%
       select(-dataset, -unique)
   }
 
